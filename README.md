@@ -1,4 +1,4 @@
-# fuzzy-select
+# propper-dropper
 
 A forgiving search for dropdowns. It matches the end of what someone types, so `jumblemubmleunitedstates` still finds **United States**. It tolerates typos, ignores accents, and supports aliases like `UK` or `USA`.
 
