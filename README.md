@@ -5,7 +5,7 @@ A forgiving search for dropdowns. It matches the end of what someone types, so `
 ## Install
 
 ```bash
-npm install fuzzy-select
+npm install proper-dropper
 ```
 
 Or without npm:
@@ -19,7 +19,7 @@ import { search } from 'https://cdn.jsdelivr.net/gh/aliasgerx/proper-dropper@v1.
 Matching only:
 
 ```js
-import { createIndex, search } from 'fuzzy-select';
+import { createIndex, search } from 'proper-dropper';
 
 const index = createIndex([
   { value: 'US', label: 'United States', aliases: ['USA'] },
@@ -32,7 +32,7 @@ search('jumblemubmleunitedstates', index); // [{ value: 'US', ... }]
 Attached to a dropdown:
 
 ```js
-import { attach } from 'fuzzy-select';
+import { attach } from 'proper-dropper';
 
 attach(inputEl, listEl, countries, {
   onSelect: (item) => console.log(item.value),
