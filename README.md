@@ -11,7 +11,7 @@ npm install fuzzy-select
 Or without npm:
 
 ```js
-import { search } from 'https://cdn.jsdelivr.net/gh/YOURNAME/fuzzy-select@v1.0.0/src/index.js';
+import { search } from 'https://cdn.jsdelivr.net/gh/aliasgerx/proper-dropper@v1.0.0/src/index.js';
 ```
 
 ## Usage
