@@ -52,7 +52,10 @@
 
 <h1>proper-dropper demo</h1>
 <p class="desc">Every widget below uses the same matching algorithm. Try <code>jumblemubmleunitedstates</code>, <code>united khstates</code>, <code>uk</code>, <code>holland</code>, or <code>cote divoire</code>.</p>
-
+<h2>0. Basic dropdown (no styling)</h2>
+<p class="desc">A plain browser select with no styling. Focus it (click or Tab), then type. Nothing shows as you type; the best match gets selected.</p>
+<select id="basic-select"></select>
+<div class="out" id="out0"></div>
 <h2>1. Type-to-search box</h2>
 <p class="desc">A plain text field. Type anything; the best match appears in the list.</p>
 <div class="field">
@@ -243,6 +246,52 @@
       }
       tagInput.value = '';
     },
+  });
+
+   // ---------- 0. Basic native select, typing uses the algorithm ----------
+  function fillSelect(select, items, placeholder) {
+    select.add(new Option(placeholder, ''));
+    for (const item of items) select.add(new Option(item.label, item.value));
+  }
+
+  function attachSelectTyping(select, items, { pauseMs = 1200, onSelect } = {}) {
+    const index = createIndex(items);
+    let buffer = '';
+    let timer = null;
+
+    select.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        buffer = buffer.slice(0, -1);
+      } else if (e.key.length === 1) {
+        e.preventDefault();          // stop the browser's own prefix matching
+        buffer += e.key;
+      } else {
+        return;                      // arrows, Enter, Tab, Escape behave normally
+      }
+
+      // Start a fresh search after a pause in typing
+      clearTimeout(timer);
+      timer = setTimeout(() => { buffer = ''; }, pauseMs);
+
+      if (!buffer.trim()) return;
+
+      const [best] = search(buffer, index, { maxResults: 1 });
+      if (best) {
+        select.value = best.value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        if (onSelect) onSelect(best);
+      }
+    });
+  }
+
+  const basicSelect = document.getElementById('basic-select');
+  const out0 = document.getElementById('out0');
+  fillSelect(basicSelect, COUNTRIES, 'Choose a country');
+  attachSelectTyping(basicSelect, COUNTRIES, {
+    onSelect: (c) => { out0.textContent = `Selected: ${c.label} (${c.value})`; },
   });
 </script>
 </body>
