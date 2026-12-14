@@ -2,63 +2,248 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>fuzzy-select demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>proper-dropper demo</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 420px; margin: 3rem auto; padding: 0 1rem; }
-  input { width: 100%; box-sizing: border-box; padding: .6rem; font-size: 1rem; border: 1px solid #aaa; border-radius: 6px; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; max-width: 520px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.4rem; margin-bottom: .2rem; }
+  h2 { font-size: 1.05rem; margin: 2.2rem 0 .2rem; }
+  .desc { font-size: .85rem; color: #666; margin: 0 0 .6rem; }
   .field { position: relative; }
-  ul { position: absolute; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px 0;
-       list-style: none; background: #fff; border: 1px solid #ccc; border-radius: 6px;
-       max-height: 260px; overflow-y: auto; box-shadow: 0 6px 18px rgba(0,0,0,.12); z-index: 10; }
-  li { padding: .45rem .7rem; cursor: pointer; }
-  li.active { background: #e8efff; }
-  ul[hidden] { display: none; }
-  .out { margin-top: 1.5rem; background: #f5f5f5; padding: .8rem; border-radius: 6px; }
+  .combo-input, .dd-btn {
+    width: 100%; padding: .55rem .7rem; font-size: 1rem; font-family: inherit;
+    border: 1px solid #999; border-radius: 6px; background: #fff;
+  }
+  .dd-btn { display: flex; justify-content: space-between; align-items: center; text-align: left; cursor: pointer; }
+  .dd-label.placeholder { color: #888; }
+  .dd-caret { color: #555; }
+  .combo-input:focus, .dd-btn:focus, .dd-search:focus { outline: 2px solid #4a7dff; outline-offset: -1px; }
+
+  .list, .dd-list { list-style: none; margin: 0; padding: 0; background: #fff; overflow-y: auto; }
+  .list {
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px); padding: 4px 0;
+    border: 1px solid #ccc; border-radius: 6px; max-height: 260px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.12); z-index: 10;
+  }
+  .list[hidden] { display: none; }
+  .list li, .dd-list li { padding: .45rem .7rem; cursor: pointer; }
+  .list li.active, .dd-list li.active { background: #e8efff; }
+  .dd-list li.chosen { font-weight: 600; }
+  .list li.none, .dd-list li.none { color: #888; cursor: default; }
+
+  .dd-panel {
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px); padding: .5rem;
+    background: #fff; border: 1px solid #ccc; border-radius: 6px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.12); z-index: 10;
+  }
+  .dd-panel[hidden] { display: none; }
+  .dd-search { width: 100%; padding: .45rem .6rem; border: 1px solid #bbb; border-radius: 4px; margin-bottom: .4rem; font-family: inherit; }
+  .dd-list { max-height: 240px; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
+  .chip { background: #e8efff; border-radius: 999px; padding: .2rem .6rem; font-size: .9rem; display: flex; align-items: center; gap: .3rem; }
+  .chip button { border: 0; background: none; cursor: pointer; font-size: 1rem; line-height: 1; color: #444; padding: 0; }
+
+  .out { font-size: .9rem; color: #333; margin-top: .4rem; min-height: 1.2em; }
 </style>
 </head>
 <body>
 
+<h1>proper-dropper demo</h1>
+<p class="desc">Every widget below uses the same matching algorithm. Try <code>jumblemubmleunitedstates</code>, <code>united khstates</code>, <code>uk</code>, <code>holland</code>, or <code>cote divoire</code>.</p>
+
+<h2>1. Type-to-search box</h2>
+<p class="desc">A plain text field. Type anything; the best match appears in the list.</p>
 <div class="field">
-  <input id="country" autocomplete="off" placeholder="Start typing a country…">
-  <ul id="country-list" hidden></ul>
+  <input id="country" class="combo-input" autocomplete="off" placeholder="Start typing a country…">
+  <ul id="country-list" class="list" hidden></ul>
 </div>
-<div class="out">Selected: <strong id="result">none</strong></div>
+<div class="out" id="out1"></div>
+
+<h2>2. Standard dropdown</h2>
+<p class="desc">Looks like a normal select. Click it, or start typing while it's focused. The search box inside uses the algorithm.</p>
+<div class="field" id="country-dd"></div>
+<div class="out" id="out2"></div>
+
+<h2>3. US state dropdown</h2>
+<p class="desc">Accepts full names, abbreviations (<code>TX</code>), and "Washington DC".</p>
+<div class="field" id="state-dd"></div>
+<div class="out" id="out3"></div>
+
+<h2>4. Multi-select tags</h2>
+<p class="desc">Type a country and press Enter or click to add it. Click × to remove.</p>
+<div class="field">
+  <input id="tag-input" class="combo-input" autocomplete="off" placeholder="Add countries…">
+  <ul id="tag-list" class="list" hidden></ul>
+</div>
+<div class="chips" id="chips"></div>
 
 <script type="module">
-  import { attach } from '../src/index.js';
+  import { attach, createIndex, search } from '../src/index.js';
+  import { COUNTRIES, STATES } from './data.js';
 
-  const countries = [
-    { value: 'AF', label: 'Afghanistan' },
-    { value: 'AU', label: 'Australia' },
-    { value: 'BR', label: 'Brazil' },
-    { value: 'CA', label: 'Canada' },
-    { value: 'CI', label: "Côte d'Ivoire", aliases: ['Ivory Coast'] },
-    { value: 'CN', label: 'China' },
-    { value: 'DE', label: 'Germany' },
-    { value: 'EG', label: 'Egypt' },
-    { value: 'GQ', label: 'Equatorial Guinea' },
-    { value: 'GN', label: 'Guinea' },
-    { value: 'IN', label: 'India' },
-    { value: 'JP', label: 'Japan' },
-    { value: 'MX', label: 'Mexico' },
-    { value: 'NL', label: 'Netherlands', aliases: ['Holland'] },
-    { value: 'PK', label: 'Pakistan' },
-    { value: 'ZA', label: 'South Africa' },
-    { value: 'GB', label: 'United Kingdom', aliases: ['UK', 'Great Britain', 'England'] },
-    { value: 'AE', label: 'United Arab Emirates', aliases: ['UAE'] },
-    { value: 'US', label: 'United States', aliases: ['USA', 'US', 'America'] },
-  ];
+  // ---------- Reusable standard dropdown built on the algorithm ----------
+  function makeDropdown(root, items, { placeholder = 'Select…', onChange } = {}) {
+    const index = createIndex(items);
+    root.innerHTML = `
+      <button type="button" class="dd-btn" aria-haspopup="listbox" aria-expanded="false">
+        <span class="dd-label placeholder"></span><span class="dd-caret">▾</span>
+      </button>
+      <div class="dd-panel" hidden>
+        <input class="dd-search" type="text" autocomplete="off" placeholder="Type to search…">
+        <ul class="dd-list" role="listbox"></ul>
+      </div>`;
 
+    const btn = root.querySelector('.dd-btn');
+    const label = root.querySelector('.dd-label');
+    const panel = root.querySelector('.dd-panel');
+    const searchBox = root.querySelector('.dd-search');
+    const list = root.querySelector('.dd-list');
+
+    let shown = [];
+    let active = -1;
+    let chosen = null;
+    label.textContent = placeholder;
+
+    const render = () => {
+      list.replaceChildren();
+      if (!shown.length) {
+        const li = document.createElement('li');
+        li.className = 'none';
+        li.textContent = 'No matches';
+        list.append(li);
+        return;
+      }
+      shown.forEach((item, i) => {
+        const li = document.createElement('li');
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', String(i === active));
+        li.className = [i === active && 'active', chosen === item && 'chosen'].filter(Boolean).join(' ');
+        li.textContent = item.label;
+        li.addEventListener('mousedown', (e) => { e.preventDefault(); pick(i); });
+        list.append(li);
+      });
+      list.children[active]?.scrollIntoView({ block: 'nearest' });
+    };
+
+    const update = () => {
+      const q = searchBox.value;
+      shown = q.trim() ? search(q, index, { maxResults: 50 }) : items;
+      active = shown.length ? 0 : -1;
+      render();
+    };
+
+    const open = (initial = '') => {
+      panel.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      searchBox.value = initial;
+      update();
+      searchBox.focus();
+    };
+
+    const close = () => {
+      panel.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+    };
+
+    const pick = (i) => {
+      const item = shown[i];
+      if (!item) return;
+      chosen = item;
+      label.textContent = item.label;
+      label.classList.remove('placeholder');
+      close();
+      btn.focus();
+      if (onChange) onChange(item);
+    };
+
+    const move = (d) => {
+      if (!shown.length) return;
+      active = (active + d + shown.length) % shown.length;
+      render();
+    };
+
+    btn.addEventListener('click', () => (panel.hidden ? open() : close()));
+
+    btn.addEventListener('keydown', (e) => {
+      if (!panel.hidden) return;
+      if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        open();
+      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        // Type-ahead: the first letter opens the list and seeds the search
+        e.preventDefault();
+        open(e.key);
+      }
+    });
+
+    searchBox.addEventListener('input', update);
+    searchBox.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
+      else if (e.key === 'Enter') { e.preventDefault(); pick(active); }
+      else if (e.key === 'Escape') { close(); btn.focus(); }
+      else if (e.key === 'Tab') { close(); }
+    });
+
+    document.addEventListener('mousedown', (e) => {
+      if (!root.contains(e.target)) close();
+    });
+  }
+
+  // ---------- 1. Type-to-search combobox ----------
+  const out1 = document.getElementById('out1');
   attach(
     document.getElementById('country'),
     document.getElementById('country-list'),
-    countries,
-    {
-      onSelect: (c) => {
-        document.getElementById('result').textContent = `${c.label} (${c.value})`;
-      },
-    }
+    COUNTRIES,
+    { onSelect: (c) => { out1.textContent = `Selected: ${c.label} (${c.value})`; } }
   );
+
+  // ---------- 2. Standard dropdown ----------
+  const out2 = document.getElementById('out2');
+  makeDropdown(document.getElementById('country-dd'), COUNTRIES, {
+    placeholder: 'Choose a country',
+    onChange: (c) => { out2.textContent = `Selected: ${c.label} (${c.value})`; },
+  });
+
+  // ---------- 3. US state dropdown ----------
+  const out3 = document.getElementById('out3');
+  makeDropdown(document.getElementById('state-dd'), STATES, {
+    placeholder: 'Choose a state',
+    onChange: (s) => { out3.textContent = `Selected: ${s.label} (${s.value})`; },
+  });
+
+  // ---------- 4. Multi-select tags ----------
+  const chosen = new Map();
+  const chips = document.getElementById('chips');
+
+  function renderChips() {
+    chips.replaceChildren(...[...chosen.values()].map((item) => {
+      const span = document.createElement('span');
+      span.className = 'chip';
+      span.textContent = item.label + ' ';
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', `Remove ${item.label}`);
+      remove.addEventListener('click', () => { chosen.delete(item.value); renderChips(); });
+      span.append(remove);
+      return span;
+    }));
+  }
+
+  const tagInput = document.getElementById('tag-input');
+  attach(tagInput, document.getElementById('tag-list'), COUNTRIES, {
+    onSelect: (c) => {
+      if (!chosen.has(c.value)) {
+        chosen.set(c.value, c);
+        renderChips();
+      }
+      tagInput.value = '';
+    },
+  });
 </script>
 </body>
 </html>
